@@ -45,14 +45,14 @@ _configure_elasticsearch() {
 
     case "${auth_method}" in
         1)
-            echo -n "API key (will not echo): "
-            read -r -s api_key; echo ""
+            printf 'API key: '
+            api_key=$(_read_secret)
             [[ -z "${api_key}" ]] && die "API key cannot be empty."
             ;;
         2)
             read -r -p "Username: " es_user
-            echo -n "Password (will not echo): "
-            read -r -s es_pass; echo ""
+            printf 'Password: '
+            es_pass=$(_read_secret)
             [[ -z "${es_user}" ]] && die "Username cannot be empty."
             ;;
         *)
@@ -182,14 +182,14 @@ _configure_cloud() {
 
     case "${auth_method}" in
         1)
-            echo -n "API key (will not echo): "
-            read -r -s api_key; echo ""
+            printf 'API key: '
+            api_key=$(_read_secret)
             [[ -z "${api_key}" ]] && die "API key cannot be empty."
             ;;
         2)
             read -r -p "Username: " cloud_user
-            echo -n "Password (will not echo): "
-            read -r -s cloud_pass; echo ""
+            printf 'Password: '
+            cloud_pass=$(_read_secret)
             [[ -z "${cloud_user}" ]] && die "Username cannot be empty."
             ;;
         *)
@@ -336,8 +336,8 @@ _configure_serverless() {
     # strip trailing slash
     endpoint="${endpoint%/}"
 
-    echo -n "API key (will not echo): "
-    read -r -s api_key; echo ""
+    printf 'API key: '
+    api_key=$(_read_secret)
     [[ -z "${api_key}" ]] && die "API key cannot be empty."
 
     read -r -p "Data stream name [default: logs-generic-default]: " data_stream
@@ -400,6 +400,31 @@ EOF
 }
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
+
+# Read a secret value one char at a time, echoing '*' for each character.
+# Handles backspace. Usage: value=$(_read_secret)
+_read_secret() {
+    local value="" char
+    while IFS= read -r -s -n 1 char; do
+        case "${char}" in
+            $'\n'|$'\r'|'')
+                break
+                ;;
+            $'\177'|$'\b')
+                if [[ -n "${value}" ]]; then
+                    value="${value%?}"
+                    printf '\b \b' >&2
+                fi
+                ;;
+            *)
+                value+="${char}"
+                printf '*' >&2
+                ;;
+        esac
+    done
+    printf '\n' >&2
+    printf '%s' "${value}"
+}
 
 _secure_pipeline_file() {
     local f="${1}"
